@@ -28,7 +28,7 @@
 Node.js 20 이상이 필요합니다.
 
 ```bash
-npm install -g github:CodingGamePlayer/groundshift
+npm install -g https://github.com/CodingGamePlayer/groundshift/releases/download/v0.1.0/groundshift-0.1.0.tgz
 
 cd 내-프로젝트
 groundshift init
