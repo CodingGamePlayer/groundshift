@@ -15,17 +15,17 @@ export function renderWiki(state: State): string {
   const current = [...state.decisions.values()].filter((d) => !d.supersededBy)
   current.sort((a, b) => (topicKey(a.topic) < topicKey(b.topic) ? -1 : 1))
   const out = [
-    '# 지금 유효한 결정',
+    '# Decisions in force',
     '',
-    '기록에서 다시 만드는 문서입니다. 여기를 고치면 덮어쓰지 않고, 기록과 고친 글 중 무엇이 맞는지 사람에게 묻습니다.',
+    'Rebuilt from the records. If you edit this file it is not overwritten: a person is asked whether the record or the edit is right.',
     '',
   ]
-  if (!current.length) out.push('아직 정한 것이 없습니다.', '')
+  if (!current.length) out.push('Nothing decided yet.', '')
   for (const d of current) {
-    out.push(`## ${line(d.topic)}`, '', `<!-- ${d.id} -->`, safe(d.what), `<!-- /${d.id} -->`, '', `- 왜: ${line(d.why)}`)
-    for (const r of d.rejected) out.push(`- 버린 안: ${line(r.what)} (${line(r.why)})`)
-    out.push(`- 정한 사람: ${line(d.approvedBy)}, ${d.at.slice(0, 10)}, 원문 \`${d.id}\``)
-    for (const old of history(state, d)) out.push(`- 전에는: ${line(old.what)} (${old.at.slice(0, 10)}, \`${old.id}\`)`)
+    out.push(`## ${line(d.topic)}`, '', `<!-- ${d.id} -->`, safe(d.what), `<!-- /${d.id} -->`, '', `- Why: ${line(d.why)}`)
+    for (const r of d.rejected) out.push(`- Rejected: ${line(r.what)} (${line(r.why)})`)
+    out.push(`- Decided by: ${line(d.approvedBy)}, ${d.at.slice(0, 10)}, record \`${d.id}\``)
+    for (const old of history(state, d)) out.push(`- Before: ${line(old.what)} (${old.at.slice(0, 10)}, \`${old.id}\`)`)
     out.push('')
   }
   const body = out.join('\n')
@@ -75,7 +75,7 @@ export function findDrift(text: string, state: State): Drift {
     if (!stamp || hash(restored) !== stamp) {
       const known = new Set(renderWiki(state).split('\n'))
       const lines = restored.split('\n').filter((l) => l.trim() && !known.has(l))
-      drift.outside.push(...(lines.length ? lines : ['줄이 지워졌거나 순서가 바뀌었습니다.']))
+      drift.outside.push(...(lines.length ? lines : ['Lines were removed or reordered.']))
     }
   }
   return drift
@@ -89,8 +89,8 @@ export function wikiItems(path: string, state: State): Item[] {
     const decision = state.decisions.get(id)!
     return {
       kind: 'conflict', id: `w:${id}`, topic: decision.topic, by: 'groundshift',
-      question: '위키를 고친 글이 결정 원문과 다릅니다. 어느 쪽이 맞나요?',
-      a: { source: id, says: decision.what }, b: { source: 'WIKI.md', says: says || '(지워짐)' },
+      question: 'The wiki was edited and no longer matches the decision. Which one is right?',
+      a: { source: id, says: decision.what }, b: { source: 'WIKI.md', says: says || '(removed)' },
     }
   })
   if (drift.outside.length) items.push({ kind: 'wiki', id: 'wiki', lines: drift.outside.slice(0, 20) })

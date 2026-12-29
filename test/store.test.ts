@@ -28,17 +28,17 @@ it('남긴 뒤에 고친 파일과 빠진 파일을 찾는다', () => {
   const file = join(store.dir, files(store).find((f) => f.includes(s.one))!)
   const original = readFileSync(file, 'utf8')
 
-  writeFileSync(file, original.replace('한 장만', '열 장만'))
-  expect(readState(store).problems[0]).toContain('내용이 바뀐 기록')
+  writeFileSync(file, original.replace('One coupon', 'Ten coupons'))
+  expect(readState(store).problems[0]).toContain('changed after it was written')
   writeFileSync(file, original.replace(/\n/g, '\r\n')) // git이 줄 끝을 바꾼 것은 고친 것이 아니다
   expect(readState(store).problems).toEqual([])
   rmSync(file)
-  expect(readState(store).problems[0]).toContain('없음')
+  expect(readState(store).problems[0]).toContain('missing')
 })
 
 it('비밀 값으로 보이면 남기지 않는다', () => {
   const store = tempStore()
-  expect(() => agent.recordAsk(store, '기획', `이 키 써 줘 ghp_${'a'.repeat(36)}`)).toThrow('비밀 값')
+  expect(() => agent.recordAsk(store, '기획', `이 키 써 줘 ghp_${'a'.repeat(36)}`)).toThrow('secret')
   expect(files(store)).toEqual([])
 })
 
@@ -54,7 +54,7 @@ it('git 가지 둘에서 다르게 바꾼 결정은 충돌 없이 합쳐지고, 
   commit()
 
   const change = (what: string) => {
-    const id = agent.proposeDecision(store, '기획', { ask: s.ask, topic: '쿠폰 장수', what, why: '이유', rejected: [], supersedes: s.one }).id
+    const id = agent.proposeDecision(store, '기획', { ask: s.ask, topic: 'Coupons per order', what, why: '이유', rejected: [], supersedes: s.one }).id
     approve(store, id)
     commit()
     return id

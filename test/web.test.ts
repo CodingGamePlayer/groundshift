@@ -19,31 +19,48 @@ it('화면에서 승인하면 끝난 일이 돌아오고, 다시 하라고 하�
   finishWork(store, s)
   changeMind(store, s)
   const { url, server } = await startWeb(store, '나', 0)
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'en-US' })
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
   try {
-    await page.getByText('승인하면 이미 끝난 일 3개를 다시 보게 됩니다').waitFor()
-    await page.getByRole('button', { name: '승인' }).click()
-    await page.getByText('내가 정할 것 3').waitFor()
-    await page.getByText('끝났다가 돌아옴').waitFor()
+    await page.getByText('Approving this brings back finished work (3)').waitFor()
+    await page.getByRole('button', { name: 'Approve' }).click()
+    await page.getByText('For you to decide 3').waitFor()
+    await page.getByText('Came back after done').waitFor()
 
-    const work = page.locator('.work').filter({ hasText: '쿠폰 적용 API' })
-    await work.getByRole('button', { name: '다시 한다' }).click()
-    await expect.poll(() => page.locator('#error').textContent()).toContain('무엇을 다시 할지')
+    const work = page.locator('.work').filter({ hasText: 'Apply-coupon API' })
+    await work.getByRole('button', { name: 'Redo' }).click()
+    await expect.poll(() => page.locator('#error').textContent()).toContain('what to redo')
     await work.getByRole('textbox').fill('두 장을 받게 고치기')
     // 쓰는 사이에 다른 기록이 들어와도 쓰던 글은 남는다
     agent.recordAsk(store, '기획', '<img src=x onerror=alert(1)> 다른 지시')
     await page.getByText('<img src=x onerror=alert(1)> 다른 지시').waitFor()
     expect(await work.getByRole('textbox').inputValue()).toBe('두 장을 받게 고치기')
-    await work.getByRole('button', { name: '다시 한다' }).click()
-    await page.getByText('내가 정할 것 2').waitFor()
-    await page.locator('.work').first().getByRole('button', { name: '그대로 둔다' }).click()
-    await page.getByText('내가 정할 것 1').waitFor()
+    await work.getByRole('button', { name: 'Redo' }).click()
+    await page.getByText('For you to decide 2').waitFor()
+    await page.locator('.work').first().getByRole('button', { name: 'Still fine' }).click()
+    await page.getByText('For you to decide 1').waitFor()
 
     expect(readState(store).steps.get(s.api)).toMatchObject({ status: 'todo', redo: '두 장을 받게 고치기' })
     expect(errors).toEqual([])
+  } finally {
+    await page.close()
+    server.closeAllConnections()
+    server.close()
+  }
+}, 60_000)
+
+it('브라우저 언어가 한국어면 서버가 보낸 오류까지 한국어로 보인다', async () => {
+  const store = tempStore()
+  firstHalf(store)
+  const { url, server } = await startWeb(store, 'me', 0)
+  const page = await browser.newPage({ locale: 'ko-KR' })
+  await page.goto(url)
+  try {
+    await page.getByText('내가 정할 것 1').waitFor()
+    await page.getByRole('button', { name: '돌려보내기' }).click()
+    await expect.poll(() => page.locator('#error').textContent()).toBe('돌려보내는 이유를 적어 주세요.')
   } finally {
     await page.close()
     server.closeAllConnections()

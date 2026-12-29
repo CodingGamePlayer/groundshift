@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" role="img" aria-labelledby="t d" font-family="system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">
+  <title id="t">groundshift의 구조</title>
+  <desc id="d">에이전트는 MCP로 지시, 제안, 한 일과 근거를 기록에 더한다. 사람은 화면에서 승인하고 판정한다. 기록은 고치지 않고 쌓이며, 지시별 상태와 위키는 기록에서 계산한다. 근거로 삼은 결정이 바뀌면 끝난 일이 사람에게 돌아온다.</desc>
+  <defs>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5c6058"/></marker>
+    <marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b45f06"/></marker>
+  </defs>
+  <rect width="960" height="430" rx="14" fill="#f6f6f3"/>
+  <g fill="#fff" stroke="#cfd1c8" stroke-width="1.5">
+    <rect x="30" y="40" width="230" height="130" rx="10"/>
+    <rect x="365" y="40" width="230" height="130" rx="10"/>
+    <rect x="700" y="40" width="230" height="130" rx="10"/>
+    <rect x="365" y="270" width="230" height="120" rx="10"/>
+  </g>
+  <rect x="700" y="270" width="230" height="120" rx="10" fill="#fdf0df" stroke="#b45f06" stroke-width="2"/>
+  <g fill="#1d1f1c" text-anchor="middle">
+    <g font-size="18" font-weight="700">
+      <text x="145" y="75">에이전트</text><text x="480" y="75">고치지 않는 기록</text><text x="815" y="75">사람</text>
+      <text x="480" y="305">기록에서 계산한 것</text><text x="815" y="305">다시 볼 일</text>
+    </g>
+    <g font-size="14.5" fill="#4b4f47">
+      <text x="145" y="105">지시를 원문대로 남긴다</text><text x="145" y="128">결정을 제안한다</text><text x="145" y="151">한 일과 근거를 적는다</text>
+      <text x="480" y="105">지시, 단계, 결정, 판정</text><text x="480" y="128">사건 하나가 파일 하나</text><text x="480" y="151">git으로 함께 보관</text>
+      <text x="815" y="105">결정을 승인한다</text><text x="815" y="128">어긋난 글을 판정한다</text><text x="815" y="151">끝난 일을 다시 본다</text>
+      <text x="480" y="335">지시마다 어디까지 갔는지</text><text x="480" y="360">지금 유효한 결정만 모은 위키</text>
+      <text x="815" y="335">근거가 바뀐 일 가운데</text><text x="815" y="360">이미 끝난 것</text>
+    </g>
+    <g font-size="13" fill="#5c6058"><text x="312" y="92">MCP</text><text x="648" y="92">화면</text></g>
+    <text x="646" y="318" font-size="13.5" font-weight="700" fill="#b45f06">결정이 바뀌면</text>
+  </g>
+  <g fill="none" stroke="#5c6058" stroke-width="2">
+    <path d="M262 105H361" marker-end="url(#m)"/><path d="M698 105H599" marker-end="url(#m)"/>
+    <path d="M480 172V266" marker-end="url(#m)"/>
+    <path d="M363 330H145V174" marker-end="url(#m)"/>
+  </g>
+  <text x="155" y="352" font-size="13" fill="#5c6058">다음 대화가 이어서 읽는다</text>
+  <g fill="none" stroke="#b45f06" stroke-width="2.5"><path d="M597 330H696" marker-end="url(#w)"/><path d="M815 268V174" marker-end="url(#w)"/></g>
+</svg>

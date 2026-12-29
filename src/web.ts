@@ -14,7 +14,7 @@ function readBody(req: IncomingMessage): Promise<string> {
     req.on('data', (chunk: string) => {
       body += chunk
       if (body.length > 200_000) {
-        fail(new Error('글이 너무 깁니다.'))
+        fail(new Error('That text is too long.'))
         req.destroy()
       }
     })
@@ -38,11 +38,11 @@ export function startWeb(store: Store, by: string, port: number): Promise<{ url:
     }
     const json = (code: number, value: unknown) => send(code, 'application/json', JSON.stringify(value))
     const { port } = server.address() as AddressInfo
-    if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host ?? '')) return send(403, 'text/plain', '허용하지 않는 주소입니다.')
+    if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host ?? '')) return send(403, 'text/plain', 'Host not allowed.')
 
     try {
       if (req.method === 'GET' && req.url === '/') return send(200, 'text/html', page)
-      if (req.headers['x-token'] !== token) return json(403, { error: '화면을 새로 고쳐 주세요.' })
+      if (req.headers['x-token'] !== token) return json(403, { error: 'Please reload the page.' })
       if (req.method === 'GET' && req.url === '/api/state') {
         const state = readState(store)
         return json(200, { ...state, steps: Object.fromEntries(state.steps), decisions: Object.fromEntries(state.decisions), events: undefined })
@@ -53,7 +53,7 @@ export function startWeb(store: Store, by: string, port: number): Promise<{ url:
         person[action](store, by, input)
         return json(200, { ok: true })
       }
-      return json(404, { error: '없는 주소입니다.' })
+      return json(404, { error: 'Not found.' })
     } catch (error) {
       return json(400, { error: (error as Error).message })
     }

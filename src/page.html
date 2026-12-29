@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>groundshift</title>
@@ -26,7 +26,6 @@
   h2 { font-size: 15px; margin: 20px 0 10px; }
   h3 { font-size: 16px; margin: 6px 0 0; line-height: 1.45; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 12px; }
-  .need { border-left: 4px solid var(--wait); }
   .tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 5px; padding: 1px 7px; white-space: nowrap; background: var(--idle-bg); color: var(--soft); }
   .person { background: var(--wait-bg); color: var(--wait); }
   .doing { background: var(--go-bg); color: var(--go); }
@@ -53,14 +52,14 @@
   ol.steps li.is-wait { border-color: var(--wait); }
   details { margin-top: 10px; font-size: 14px; }
   summary { cursor: pointer; color: var(--soft); }
-  .log { border-left: 2px solid var(--line); margin: 8px 0 0 4px; padding-left: 14px; }
+  .log { background: var(--bg); border-radius: 8px; margin-top: 8px; padding: 4px 14px; }
   .log p { margin: 6px 0; }
   code { font-size: 12px; color: var(--soft); }
   #error { background: var(--wait-bg); color: var(--wait); padding: 10px 14px; border-radius: 8px; margin: 12px 0; white-space: pre-wrap; }
   #error:empty { display: none; }
   @media (max-width: 860px) { main { grid-template-columns: 1fr; gap: 8px; padding-inline: 16px; } header { padding-inline: 16px; } .change { grid-template-columns: 1fr; } .arrow { display: none; } .act { flex-wrap: wrap; } .act textarea { flex-basis: 100%; } }
 </style>
-<header><b>groundshift</b><span>결정이 바뀌면, 이미 끝낸 일을 다시 봅니다</span></header>
+<header><b>groundshift</b><span id="tagline"></span></header>
 <main>
   <div>
     <div id="error" role="alert"></div>
@@ -71,8 +70,37 @@
 </main>
 <script>
 const TOKEN = '__TOKEN__'
-const ASK = { received: '받음', doing: '진행', person: '사람 결정 대기', done: '끝' }
-const STEP = { todo: '할 일', doing: '진행', done: '끝' }
+// 영어가 기본이고, 브라우저 언어가 한국어면 아래 사전을 쓴다. 서버가 보내는 문장도 영어 그대로 찾는다.
+const KO = {
+  'When a decision changes, finished work comes back': '결정이 바뀌면, 이미 끝낸 일을 다시 봅니다',
+  'Received': '받음', 'In progress': '진행', 'Waiting on you': '사람 결정 대기', 'Done': '끝', 'To do': '할 일',
+  'Ask: {0}': '지시: {0}', 'Change a decision': '결정 바꾸기', 'New decision': '새 결정', 'Proposed by {0}, {1}': '{0}의 제안, {1}',
+  'Now': '지금 결정', 'Proposed': '바꿀 결정', 'Why: {0}': '왜: {0}', 'Rejected: {0} ({1})': '버린 안: {0} ({1})',
+  'Approving this brings back finished work ({0}): {1}': '승인하면 이미 끝난 일 {0}개를 다시 보게 됩니다: {1}',
+  'Note (required to send back)': '남길 말 (돌려보낼 때는 꼭 적기)', 'Approve': '승인', 'Send back': '돌려보내기',
+  'Conflict': '어긋남', 'Found in the records': '기록에서 찾음', 'Raised by {0}': '{0}이(가) 올림', 'decision {0}': '결정 원문 {0}',
+  'Reason (required)': '이유 (꼭 적기)', 'A is right': 'A가 맞다', 'B is right': 'B가 맞다', 'Neither': '둘 다 아니다', 'The new decision': '새로 정할 글', 'Decide this': '이 글로 정한다',
+  'Review again': '다시 볼 일', 'The decision changed after this was finished': '끝낸 뒤에 근거가 바뀌었습니다', 'Decision it was built on': '끝낼 때의 근거', 'Decision now': '지금 결정',
+  'Result: {0}': '결과: {0}', 'at commit {0}': '기준 커밋 {0}', 'Note (required to redo)': '남길 말 (다시 할 때는 꼭 적기)', 'Still fine': '그대로 둔다', 'Redo': '다시 한다',
+  'Wiki': '위키', 'The wiki was edited outside the decisions': '위키에서 결정 글이 아닌 곳이 고쳐졌습니다',
+  'Rebuilding removes these edits from the wiki and keeps them only in the records. If they are decisions, have an agent propose them.': '다시 만들면 고친 글은 위키에서 빠지고 기록에만 남습니다. 정한 내용이라면 에이전트에게 결정으로 제안하게 하세요.',
+  'Rebuild from the records': '기록에서 다시 만들기', 'Came back after done': '끝났다가 돌아옴', 'Work and what it was based on': '한 일과 근거',
+  'Based on: {0}': '근거: {0}', 'No decision followed: {0}': '근거 없음: {0}', 'Basis not recorded yet': '근거를 아직 적지 않음', 'To redo: {0}': '다시 할 일: {0}',
+  'For you to decide': '내가 정할 것', 'There are problems in the records': '기록에 문제가 있습니다', 'Nothing right now.': '지금은 없습니다.', 'Asks': '지시',
+  'None yet. Connect an agent and give it work as usual. It will show up here.': '아직 없습니다. 에이전트를 붙이고 평소처럼 일을 시키면 여기에 나타납니다.',
+  'Decisions in force': '지금 유효한 결정', 'Why, and what was rejected': '이유와 버린 안', 'Lost the connection. {0}': '연결이 끊겼습니다. {0}',
+  'Two decisions are in force on the same topic. Which one is right?': '같은 주제에 유효한 결정이 둘입니다. 어느 쪽이 맞나요?',
+  'The wiki was edited and no longer matches the decision. Which one is right?': '위키를 고친 글이 결정 원문과 다릅니다. 어느 쪽이 맞나요?',
+  'Lines were removed or reordered.': '줄이 지워졌거나 순서가 바뀌었습니다.', '(removed)': '(지워짐)',
+  'Please fill in: why you are sending it back.': '돌려보내는 이유를 적어 주세요.', 'Please fill in: what to redo.': '무엇을 다시 할지 적어 주세요.', 'Please fill in: reason.': '이유를 적어 주세요.', 'Please fill in: the new decision.': '새로 정할 글을 적어 주세요.',
+  'This was already decided or no longer exists. Please reload.': '이미 정했거나 없는 항목입니다. 화면을 새로 고쳐 주세요.', 'Decide on the edited decisions first.': '고친 결정 글부터 정해 주세요.', 'Please reload the page.': '화면을 새로 고쳐 주세요.',
+}
+const LANG = navigator.language.startsWith('ko') ? 'ko' : 'en'
+const t = (text, ...args) => ((LANG === 'ko' && KO[text]) || text).replace(/\{(\d)\}/g, (_, i) => args[i])
+document.documentElement.lang = LANG
+document.getElementById('tagline').textContent = t('When a decision changes, finished work comes back')
+const ASK = { received: t('Received'), doing: t('In progress'), person: t('Waiting on you'), done: t('Done') }
+const STEP = { todo: t('To do'), doing: t('In progress'), done: t('Done') }
 const drafts = new Map(), opened = new Set()
 let S, last = '', busy = false
 
@@ -83,7 +111,7 @@ function h(tag, props = {}, ...kids) {
   el.append(...kids.flat().filter((x) => x !== undefined && x !== null && x !== false))
   return el
 }
-const when = (at) => new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+const when = (at) => new Date(at).toLocaleString(LANG === 'ko' ? 'ko' : navigator.language, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const nameOf = (id) => S.decisions[id]?.what ?? id
 
 async function call(path, body) {
@@ -104,13 +132,13 @@ async function act(path, body, key) {
   busy = true; showError('')
   try { await call(path, body); drafts.delete(key); await load() } catch (e) { showError(e.message) } finally { busy = false }
 }
-const showError = (text) => (document.getElementById('error').textContent = text)
+const showError = (text) => (document.getElementById('error').textContent = text && t(text))
 
 function note(key, placeholder) {
   return h('textarea', { id: 'n-' + key, value: drafts.get(key) ?? '', placeholder, 'aria-label': placeholder, oninput: (e) => drafts.set(key, e.target.value) })
 }
 const btn = (text, onclick, cls = '') => h('button', { type: 'button', className: cls, onclick }, text)
-const askLine = (id) => { const a = S.asks.find((a) => a.id === id); return a && h('div', { className: 'soft' }, '지시: ' + a.text) }
+const askLine = (id) => { const a = S.asks.find((a) => a.id === id); return a && h('div', { className: 'soft' }, t('Ask: {0}', a.text)) }
 const compare = (a, b, la, lb, arrow, old) => h('div', { className: 'change' },
   h('div', { className: 'side' }, h('small', {}, la), h('span', { className: old ? 'old' : '' }, a)), h('div', { className: 'arrow' }, arrow),
   h('div', { className: 'side' }, h('small', {}, lb), b))
@@ -118,85 +146,85 @@ const compare = (a, b, la, lb, arrow, old) => h('div', { className: 'change' },
 function proposalCard(item) {
   const p = item.proposal, old = p.supersedes[0], get = () => drafts.get(p.id) ?? ''
   const hit = Object.values(S.steps).filter((s) => s.status === 'done' && s.basis.some((b) => p.supersedes.includes(b)))
-  return h('article', { className: 'card need' },
-    h('div', { className: 'row' }, h('span', { className: 'tag person' }, old ? '결정 바꾸기' : '새 결정'), h('span', { className: 'soft' }, `${p.by}의 제안, ${when(p.at)}`)),
+  return h('article', { className: 'card' },
+    h('div', { className: 'row' }, h('span', { className: 'tag person' }, old ? t('Change a decision') : t('New decision')), h('span', { className: 'soft' }, t('Proposed by {0}, {1}', p.by, when(p.at)))),
     h('h3', {}, p.topic), askLine(p.ask),
-    old ? compare(nameOf(old), p.what, '지금 결정', '바꿀 결정', '→', true) : h('p', {}, p.what),
-    h('ul', {}, h('li', {}, '왜: ' + p.why), p.rejected.map((r) => h('li', { className: 'soft' }, `버린 안: ${r.what} (${r.why})`))),
-    hit.length > 0 && h('p', { className: 'warn' }, `승인하면 이미 끝난 일 ${hit.length}개를 다시 보게 됩니다: ${hit.map((s) => s.title).join(', ')}`),
-    h('div', { className: 'act' }, note(p.id, '남길 말 (돌려보낼 때는 꼭 적기)'), btn('승인', () => act('approve', { id: p.id, note: get() }, p.id), 'main'), btn('돌려보내기', () => act('decline', { id: p.id, note: get() }, p.id))))
+    old ? compare(nameOf(old), p.what, t('Now'), t('Proposed'), '→', true) : h('p', {}, p.what),
+    h('ul', {}, h('li', {}, t('Why: {0}', p.why)), p.rejected.map((r) => h('li', { className: 'soft' }, t('Rejected: {0} ({1})', r.what, r.why)))),
+    hit.length > 0 && h('p', { className: 'warn' }, t('Approving this brings back finished work ({0}): {1}', hit.length, hit.map((s) => s.title).join(', '))),
+    h('div', { className: 'act' }, note(p.id, t('Note (required to send back)')), btn(t('Approve'), () => act('approve', { id: p.id, note: get() }, p.id), 'main'), btn(t('Send back'), () => act('decline', { id: p.id, note: get() }, p.id))))
 }
 function conflictCard(item) {
   const get = () => drafts.get(item.id) ?? '', key = item.id + ':text'
   const pick = (pick) => act('rule', { id: item.id, pick, text: drafts.get(key), note: get() }, item.id)
-  const from = (s) => (S.decisions[s.source] ? `결정 원문 ${s.source}` : s.source)
-  return h('article', { className: 'card need' },
-    h('div', { className: 'row' }, h('span', { className: 'tag person' }, '어긋남'), h('span', { className: 'soft' }, item.by === 'groundshift' ? '기록에서 찾음' : `${item.by}이(가) 올림`)),
-    h('h3', {}, item.question), askLine(item.ask),
-    compare(item.a.says, item.b.says, 'A. ' + from(item.a), 'B. ' + from(item.b), '≠'),
-    h('div', { className: 'act' }, note(item.id, '이유 (꼭 적기)'), btn('A가 맞다', () => pick('a')), btn('B가 맞다', () => pick('b'))),
-    h('details', { open: opened.has(key), ontoggle: (e) => (e.target.open ? opened.add(key) : opened.delete(key)) }, h('summary', {}, '둘 다 아니다'), note(key, '새로 정할 글'), btn('이 글로 정한다', () => pick('other'))))
+  const from = (s) => (S.decisions[s.source] ? t('decision {0}', s.source) : s.source)
+  return h('article', { className: 'card' },
+    h('div', { className: 'row' }, h('span', { className: 'tag person' }, t('Conflict')), h('span', { className: 'soft' }, item.by === 'groundshift' ? t('Found in the records') : t('Raised by {0}', item.by))),
+    h('h3', {}, t(item.question)), askLine(item.ask),
+    compare(item.a.says, t(item.b.says), 'A. ' + from(item.a), 'B. ' + from(item.b), '≠'),
+    h('div', { className: 'act' }, note(item.id, t('Reason (required)')), btn(t('A is right'), () => pick('a')), btn(t('B is right'), () => pick('b'))),
+    h('details', { open: opened.has(key), ontoggle: (e) => (e.target.open ? opened.add(key) : opened.delete(key)) }, h('summary', {}, t('Neither')), note(key, t('The new decision')), btn(t('Decide this'), () => pick('other'))))
 }
 function reviewCards(items) {
   const groups = Map.groupBy ? Map.groupBy(items, (i) => i.old + i.now) : items.reduce((m, i) => m.set(i.old + i.now, [...(m.get(i.old + i.now) ?? []), i]), new Map())
   return [...groups.values()].map((group) => {
     const { old, now } = group[0]
-    return h('article', { className: 'card need' },
-      h('div', { className: 'row' }, h('span', { className: 'tag person' }, '다시 볼 일'), h('span', { className: 'soft' }, '끝낸 뒤에 근거가 바뀌었습니다')),
-      h('h3', {}, S.decisions[now].topic), compare(nameOf(old), nameOf(now), '끝낼 때의 근거', '지금 결정', '→', true),
+    return h('article', { className: 'card' },
+      h('div', { className: 'row' }, h('span', { className: 'tag person' }, t('Review again')), h('span', { className: 'soft' }, t('The decision changed after this was finished'))),
+      h('h3', {}, S.decisions[now].topic), compare(nameOf(old), nameOf(now), t('Decision it was built on'), t('Decision now'), '→', true),
       group.map((item) => {
         const s = S.steps[item.step], send = (verdict) => act('review', { id: item.id, verdict, note: drafts.get(item.id) ?? '' }, item.id)
         return h('div', { className: 'work' },
           h('div', { className: 'row' }, h('span', { className: 'tag' }, s.role), h('b', {}, s.title)),
-          h('div', { className: 'soft' }, `결과: ${s.note}`, s.commit && ` (기준 커밋 ${s.commit})`), askLine(item.ask),
-          h('div', { className: 'act' }, note(item.id, '남길 말 (다시 할 때는 꼭 적기)'), btn('그대로 둔다', () => send('keep')), btn('다시 한다', () => send('redo'))))
+          h('div', { className: 'soft' }, t('Result: {0}', s.note), s.commit && ` (${t('at commit {0}', s.commit)})`), askLine(item.ask),
+          h('div', { className: 'act' }, note(item.id, t('Note (required to redo)')), btn(t('Still fine'), () => send('keep')), btn(t('Redo'), () => send('redo'))))
       }))
   })
 }
 function wikiCard(item) {
-  return h('article', { className: 'card need' }, h('span', { className: 'tag person' }, '위키'), h('h3', {}, '위키에서 결정 글이 아닌 곳이 고쳐졌습니다'),
-    h('ul', {}, item.lines.map((l) => h('li', {}, l))), h('p', { className: 'soft' }, '다시 만들면 고친 글은 위키에서 빠지고 기록에만 남습니다. 정한 내용이라면 에이전트에게 결정으로 제안하게 하세요.'),
-    btn('기록에서 다시 만들기', () => act('resetWiki', {})))
+  return h('article', { className: 'card' }, h('span', { className: 'tag person' }, t('Wiki')), h('h3', {}, t('The wiki was edited outside the decisions')),
+    h('ul', {}, item.lines.map((l) => h('li', {}, t(l)))), h('p', { className: 'soft' }, t('Rebuilding removes these edits from the wiki and keeps them only in the records. If they are decisions, have an agent propose them.')),
+    btn(t('Rebuild from the records'), () => act('resetWiki', {})))
 }
 function askCard(ask) {
   const steps = ask.steps.map((id) => S.steps[id]), waits = S.inbox.filter((i) => i.ask === ask.id)
   const log = steps.filter((s) => s.status !== 'todo' || s.redo).sort((a, b) => (a.at < b.at ? -1 : 1))
   return h('article', { className: 'card' },
-    h('div', { className: 'row' }, h('span', { className: 'tag ' + ask.status }, ASK[ask.status]), ask.cameBack && h('span', { className: 'tag person' }, '끝났다가 돌아옴'), h('span', { className: 'soft' }, `${when(ask.at)}, `, h('code', {}, ask.id))),
+    h('div', { className: 'row' }, h('span', { className: 'tag ' + ask.status }, ASK[ask.status]), ask.cameBack && h('span', { className: 'tag person' }, t('Came back after done')), h('span', { className: 'soft' }, `${when(ask.at)}, `, h('code', {}, ask.id))),
     h('h3', {}, ask.text),
     h('ol', { className: 'steps' }, steps.map((s) => {
       const wait = waits.some((i) => i.step === s.id)
-      return h('li', { className: wait ? 'is-wait' : '' }, h('div', { className: 'row' }, h('b', {}, s.role), h('span', { className: 'tag ' + (wait ? 'person' : s.status) }, wait ? '사람 기다림' : STEP[s.status])), s.title)
+      return h('li', { className: wait ? 'is-wait' : '' }, h('div', { className: 'row' }, h('b', {}, s.role), h('span', { className: 'tag ' + (wait ? 'person' : s.status) }, wait ? t('Waiting on you') : STEP[s.status])), s.title)
     })),
-    log.length > 0 && h('details', { open: opened.has(ask.id), ontoggle: (e) => (e.target.open ? opened.add(ask.id) : opened.delete(ask.id)) }, h('summary', {}, '한 일과 근거'),
+    log.length > 0 && h('details', { open: opened.has(ask.id), ontoggle: (e) => (e.target.open ? opened.add(ask.id) : opened.delete(ask.id)) }, h('summary', {}, t('Work and what it was based on')),
       h('div', { className: 'log' }, log.map((s) => h('p', {}, h('b', {}, s.title), s.note && `: ${s.note}`, h('br'),
-        h('span', { className: 'soft' }, s.basis.length ? '근거: ' + s.basis.map(nameOf).join(' / ') : s.noBasis ? '근거 없음: ' + s.noBasis : '근거를 아직 적지 않음'),
-        s.redo && h('span', { className: 'warn' }, h('br'), '다시 할 일: ' + s.redo))))),
-    ask.status === 'done' && h('p', { className: 'soft' }, '결과: ' + ask.result))
+        h('span', { className: 'soft' }, s.basis.length ? t('Based on: {0}', s.basis.map(nameOf).join(' / ')) : s.noBasis ? t('No decision followed: {0}', s.noBasis) : t('Basis not recorded yet')),
+        s.redo && h('span', { className: 'warn' }, h('br'), t('To redo: {0}', s.redo)))))),
+    ask.status === 'done' && h('p', { className: 'soft' }, t('Result: {0}', ask.result)))
 }
 function render() {
   const active = document.activeElement?.id, caret = document.activeElement?.selectionStart
   const of = (kind) => S.inbox.filter((i) => i.kind === kind)
   document.title = (S.inbox.length ? `(${S.inbox.length}) ` : '') + 'groundshift'
-  document.getElementById('inbox').replaceChildren(h('h2', {}, `내가 정할 것 ${S.inbox.length}`),
-    ...(S.problems.length ? [h('article', { className: 'card need' }, h('h3', {}, '기록에 문제가 있습니다'), h('ul', {}, S.problems.map((p) => h('li', {}, p))))] : []),
+  document.getElementById('inbox').replaceChildren(h('h2', {}, `${t('For you to decide')} ${S.inbox.length}`),
+    ...(S.problems.length ? [h('article', { className: 'card' }, h('h3', {}, t('There are problems in the records')), h('ul', {}, S.problems.map((p) => h('li', {}, p))))] : []),
     ...of('conflict').map(conflictCard), ...reviewCards(of('review')), ...of('proposal').map(proposalCard), ...of('wiki').map(wikiCard),
-    ...(S.inbox.length ? [] : [h('p', { className: 'soft' }, '지금은 없습니다.')]))
+    ...(S.inbox.length ? [] : [h('p', { className: 'soft' }, t('Nothing right now.'))]))
   const order = { person: 0, doing: 1, received: 2, done: 3 }
   const asks = [...S.asks].sort((a, b) => order[a.status] - order[b.status] || (a.at < b.at ? 1 : -1))
-  document.getElementById('asks').replaceChildren(h('h2', {}, `지시 ${S.asks.length}`), ...asks.map(askCard),
-    ...(asks.length ? [] : [h('p', { className: 'soft' }, '아직 없습니다. 에이전트를 붙이고 평소처럼 일을 시키면 여기에 나타납니다.')]))
+  document.getElementById('asks').replaceChildren(h('h2', {}, `${t('Asks')} ${S.asks.length}`), ...asks.map(askCard),
+    ...(asks.length ? [] : [h('p', { className: 'soft' }, t('None yet. Connect an agent and give it work as usual. It will show up here.'))]))
   const current = Object.values(S.decisions).filter((d) => !d.supersededBy)
-  document.getElementById('decisions').replaceChildren(h('h2', {}, `지금 유효한 결정 ${current.length}`), ...current.map((d) => {
+  document.getElementById('decisions').replaceChildren(h('h2', {}, `${t('Decisions in force')} ${current.length}`), ...current.map((d) => {
     const before = Object.values(S.decisions).filter((o) => o.supersededBy === d.id)
     return h('article', { className: 'card' }, h('div', { className: 'soft' }, d.topic), h('b', {}, d.what), before.map((o) => h('div', { className: 'soft old' }, o.what)),
-      h('details', { open: opened.has(d.id), ontoggle: (e) => (e.target.open ? opened.add(d.id) : opened.delete(d.id)) }, h('summary', {}, '이유와 버린 안'), h('p', {}, d.why), h('ul', {}, d.rejected.map((r) => h('li', {}, `${r.what} (${r.why})`))),
+      h('details', { open: opened.has(d.id), ontoggle: (e) => (e.target.open ? opened.add(d.id) : opened.delete(d.id)) }, h('summary', {}, t('Why, and what was rejected')), h('p', {}, d.why), h('ul', {}, d.rejected.map((r) => h('li', {}, `${r.what} (${r.why})`))),
         h('p', { className: 'soft' }, `${d.approvedBy}, ${when(d.at)}, `, h('code', {}, d.id))))
   }))
   const back = active && document.getElementById(active)
   if (back) { back.focus(); if (caret != null && back.setSelectionRange) back.setSelectionRange(caret, caret) }
 }
-const tick = () => load().catch((e) => showError('연결이 끊겼습니다. ' + e.message)).finally(() => setTimeout(tick, 1500))
+const tick = () => load().catch((e) => showError(t('Lost the connection. {0}', e.message))).finally(() => setTimeout(tick, 1500))
 tick()
 </script>
 </html>

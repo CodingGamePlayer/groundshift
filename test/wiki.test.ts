@@ -22,37 +22,37 @@ function decided() {
 it('지금 유효한 결정만 본문에 있고, 옛 결정은 이력으로 남는다', () => {
   const { store, s } = decided()
   approve(store, changeMind(store, s).two)
-  expect(read(store)).toContain('쿠폰은 두 장까지')
-  expect(read(store)).toContain(`- 전에는: 주문 하나에 쿠폰은 한 장만 쓴다`)
+  expect(read(store)).toContain('Up to two coupons')
+  expect(read(store)).toContain('- Before: One coupon per order')
   expect(read(store).match(/^## /gm)).toHaveLength(1)
   expect(read(store)).toBe(renderWiki(readState(store)))
 })
 
 it('손댄 결정 글은 덮어쓰지 않고 양쪽을 사람에게 올린다', () => {
   const { store, s } = decided()
-  edit(store, '쿠폰은 한 장만 쓴다', '쿠폰은 다섯 장까지 쓴다')
+  edit(store, '\nOne coupon per order\n', '\nFive coupons per order\n')
   expect(refreshWiki(store)).toBe(false)
-  expect(read(store)).toContain('다섯 장')
-  expect(readState(store).inbox).toMatchObject([{ kind: 'conflict', id: `w:${s.one}`, b: { source: 'WIKI.md', says: '주문 하나에 쿠폰은 다섯 장까지 쓴다' } }])
+  expect(read(store)).toContain('Five coupons')
+  expect(readState(store).inbox).toMatchObject([{ kind: 'conflict', id: `w:${s.one}`, b: { source: 'WIKI.md', says: 'Five coupons per order' } }])
 })
 
 it('원문이 맞으면 위키를 되돌리고, 고친 글이 맞으면 새 결정이 되어 끝난 일이 돌아온다', () => {
   const { store, s } = decided()
   const clean = read(store)
-  edit(store, '한 장만 쓴다', '다섯 장까지 쓴다')
+  edit(store, '\nOne coupon', '\nFive coupons')
   person.rule(store, '나', { id: `w:${s.one}`, pick: 'a', note: '잘못 고침' })
   expect(read(store)).toBe(clean)
 
-  edit(store, '한 장만 쓴다', '다섯 장까지 쓴다')
+  edit(store, '\nOne coupon', '\nFive coupons')
   person.rule(store, '나', { id: `w:${s.one}`, pick: 'b', note: '회의에서 바꿈' })
   const state = readState(store)
-  expect(read(store)).toContain('다섯 장까지 쓴다')
+  expect(read(store)).toContain('Five coupons')
   expect(state.inbox.map((i) => i.kind)).toEqual(['review', 'review', 'review'])
 })
 
 it('결정 글 밖을 고치면 알리고, 버린 글은 기록에 남긴다', () => {
   const { store } = decided()
-  edit(store, '- 왜:', '- 메모: 나중에 확인\n- 왜:')
+  edit(store, '- Why:', '- 메모: 나중에 확인\n- Why:')
   expect(readState(store).inbox).toMatchObject([{ kind: 'wiki', lines: ['- 메모: 나중에 확인'] }])
   person.resetWiki(store, '나')
   expect(readState(store).inbox).toEqual([])

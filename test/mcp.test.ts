@@ -23,7 +23,7 @@ it('에이전트가 stdio로 붙어 지시부터 끝까지 남긴다', async () 
     const names = tools.map((t) => t.name).sort()
     // 승인과 판정은 에이전트에게 내놓지 않는다
     expect(names).toEqual(['add_step', 'brief', 'finish_ask', 'propose_decision', 'raise_conflict', 'record_ask', 'show', 'update_step'])
-    expect(client.getInstructions()).toContain('스스로 정하지 말고')
+    expect(client.getInstructions()).toContain('do not decide it yourself')
 
     const by = '개발'
     const ask = (await call('record_ask', { by, text: '로그인 만들어 줘' })).id!
@@ -36,7 +36,7 @@ it('에이전트가 stdio로 붙어 지시부터 끝까지 남긴다', async () 
     expect((await call('brief')).text).toContain(`${d} [세션] 쿠키`)
     expect((await call('update_step', { by, step, status: 'done', note: '완료', basis: [d] })).error).toBe(false)
     expect((await call('finish_ask', { by, ask, result: '됨' })).error).toBe(false)
-    expect((await call('show', { id: d })).text).toContain('지금 유효한 결정입니다')
+    expect((await call('show', { id: d })).text).toContain('This decision is in force')
     expect(readState(store).asks[0]?.status).toBe('done')
   } finally {
     await client.close()

@@ -7,21 +7,21 @@ import { readState, refreshWiki } from './ops.js'
 import { Store } from './store.js'
 import { startWeb } from './web.js'
 
-const HELP = `groundshift <명령>
+const HELP = `groundshift <command>
 
-  init          지금 폴더에 기록을 둘 자리를 만든다
-  open          사람이 보는 화면을 연다 (--port 4747, --no-browser)
-  status        지시마다 어디까지 갔는지 짧게 보여 준다
-  wiki          위키를 기록에서 다시 만든다
-  verify        기록이 고쳐지거나 빠지지 않았는지 확인한다 (문제가 있으면 1로 끝남)
-  mcp           에이전트가 붙는 MCP 서버를 켠다
+  init          create the folder that holds the records
+  open          open the screen for people (--port 4747, --no-browser)
+  status        show how far each ask has come
+  wiki          rebuild the wiki from the records
+  verify        check that no record was changed or lost (exits 1 if so)
+  mcp           run the MCP server that agents connect to
 `
 
 function gitName(root: string): string {
   try {
-    return execFileSync('git', ['config', 'user.name'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || '사람'
+    return execFileSync('git', ['config', 'user.name'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'human'
   } catch {
-    return '사람'
+    return 'human'
   }
 }
 
@@ -42,27 +42,27 @@ async function main() {
   if (command === 'init') {
     const store = Store.init(process.cwd())
     refreshWiki(store)
-    console.log(`groundshift/ 폴더를 만들었습니다. git에 함께 커밋하세요.
+    console.log(`Created groundshift/. Commit it with your code.
 
-에이전트를 붙이려면 (Claude Code):
+Connect an agent (Claude Code):
   claude mcp add --scope project groundshift -- groundshift mcp
 
-사람이 볼 화면:
+Open your screen:
   groundshift open`)
     return
   }
 
   const store = Store.find()
-  if (!store) throw new Error('기록 폴더가 없습니다. 프로젝트 폴더에서 groundshift init을 먼저 실행하세요.')
+  if (!store) throw new Error('No records found. Run groundshift init in your project folder first.')
 
   switch (command) {
     case 'mcp':
       return serveMcp(store)
     case 'open': {
       const port = Number(values.port)
-      if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port에는 0부터 65535까지의 수를 적으세요.')
+      if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port must be a number from 0 to 65535.')
       const { url } = await startWeb(store, gitName(store.root), port)
-      console.log(`${url} 에서 열었습니다. 끄려면 Ctrl+C를 누르세요.`)
+      console.log(`Open at ${url}. Press Ctrl+C to stop.`)
       if (!values['no-browser']) openBrowser(url)
       return
     }
@@ -72,27 +72,27 @@ async function main() {
         const done = ask.steps.filter((id) => state.steps.get(id)?.status === 'done').length
         console.log(`${ask.id}  ${STATUS[ask.status]}  ${done}/${ask.steps.length}  ${ask.text.split('\n')[0]}`)
       }
-      if (!state.asks.length) console.log('아직 지시가 없습니다.')
-      if (state.inbox.length) console.log(`\n사람이 정할 것 ${state.inbox.length}개`)
+      if (!state.asks.length) console.log('No asks yet.')
+      if (state.inbox.length) console.log(`\nWaiting on you: ${state.inbox.length}`)
       for (const item of state.inbox) console.log(`  ${itemLine(item, state)}`)
       return
     }
     case 'wiki':
-      if (!refreshWiki(store)) throw new Error('위키에 손댄 곳이 있어 덮어쓰지 않았습니다. groundshift open에서 정해 주세요.')
-      return console.log('위키를 다시 만들었습니다.')
+      if (!refreshWiki(store)) throw new Error('The wiki was edited by hand, so it was not overwritten. Settle it in groundshift open.')
+      return console.log('Wiki rebuilt.')
     case 'verify': {
       const state = readState(store)
       for (const problem of state.problems) console.error(problem)
       if (state.problems.length) process.exitCode = 1
-      else console.log(`기록 ${state.events.length}개를 확인했습니다. 문제가 없습니다.`)
+      else console.log(`Checked ${state.events.length} records. No problems.`)
       return
     }
     default:
-      throw new Error(`모르는 명령입니다: ${command}\n\n${HELP}`)
+      throw new Error(`Unknown command: ${command}\n\n${HELP}`)
   }
 }
 
 main().catch((error: Error & { code?: string }) => {
-  console.error(error.code === 'EADDRINUSE' ? '그 포트는 이미 쓰고 있습니다. --port로 다른 번호를 적으세요.' : error.message)
+  console.error(error.code === 'EADDRINUSE' ? 'That port is in use. Pick another with --port.' : error.message)
   process.exitCode = 1
 })

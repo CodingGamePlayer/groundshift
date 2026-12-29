@@ -53,13 +53,13 @@ export class Store {
       let event: Event
       try {
         event = JSON.parse(readFileSync(join(this.dir, file), 'utf8')) as Event
-        if (!event.type || !event.at) throw new Error('형식이 다름')
+        if (!event.type || !event.at) throw new Error('bad shape')
       } catch {
-        problems.push(`${file}: 읽을 수 없는 기록`)
+        problems.push(`${file}: unreadable record`)
         continue
       }
       if (idOf(event) !== event.id || !file.endsWith(`${event.id}.json`)) {
-        problems.push(`${file}: 남긴 뒤에 내용이 바뀐 기록`)
+        problems.push(`${file}: record was changed after it was written`)
       }
       events.push(event)
     }
@@ -70,7 +70,7 @@ export class Store {
   append(body: Body, by: string): Event {
     const text = JSON.stringify(body)
     if (SECRETS.some((pattern) => pattern.test(text))) {
-      throw new Error('비밀 값으로 보이는 글이 있어 남기지 않았습니다. 값 대신 보관한 곳을 적어 주세요.')
+      throw new Error('Not recorded: this looks like it contains a secret. Write where the secret is kept instead.')
     }
     // 같은 순간에 남긴 기록도 순서가 갈리게, 마지막 기록보다 항상 늦은 시각을 쓴다.
     const last = this.load().events.at(-1)?.at

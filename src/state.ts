@@ -84,7 +84,7 @@ export function reduce(events: Event[], loadProblems: string[] = []): State {
   const problems = [...loadProblems]
   const of = <T extends Event['type']>(type: T) => events.filter((e): e is EventOf<T> => e.type === type)
   const missing = (event: Event, ref: string) =>
-    problems.push(`${event.id}: 가리키는 기록 ${ref}이(가) 없음`)
+    problems.push(`${event.id}: refers to ${ref}, which is missing`)
 
   const proposals = new Map(of('proposal').map((p) => [p.id, p]))
   const decisions = new Map<string, Decision>()
@@ -118,7 +118,7 @@ export function reduce(events: Event[], loadProblems: string[] = []): State {
   }
   const replace = (event: Event | Decision, old: string, by: string) => {
     const target = decisions.get(old)
-    if (!target) problems.push(`${event.id}: 가리키는 기록 ${old}이(가) 없음`)
+    if (!target) problems.push(`${event.id}: refers to ${old}, which is missing`)
     else if (old !== by) target.supersededBy ??= by
   }
   for (const decision of decisions.values()) for (const old of decision.supersedes) replace(decision, old, decision.id)
@@ -184,7 +184,7 @@ export function reduce(events: Event[], loadProblems: string[] = []): State {
     disputed.add(topicKey(first.topic))
     inbox.push({
       kind: 'conflict', id: `t:${first.id}:${second.id}`, topic: first.topic, by: 'groundshift',
-      question: '같은 주제에 유효한 결정이 둘입니다. 어느 쪽이 맞나요?',
+      question: 'Two decisions are in force on the same topic. Which one is right?',
       a: { source: first.id, says: first.what }, b: { source: second.id, says: second.what },
     })
   }
@@ -192,7 +192,7 @@ export function reduce(events: Event[], loadProblems: string[] = []): State {
   for (const step of steps.values()) {
     for (const old of step.basis) {
       if (!decisions.has(old)) {
-        problems.push(`${step.id}: 근거로 적은 결정 ${old}이(가) 없음`)
+        problems.push(`${step.id}: based on decision ${old}, which is missing`)
         continue
       }
       const now = currentOf(decisions, old)
