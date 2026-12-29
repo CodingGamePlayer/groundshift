@@ -24,9 +24,9 @@
   header span, .soft { color: var(--soft); font-size: 13px; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; padding: 12px 28px 60px; max-width: 1240px; margin: auto; }
   h2 { font-size: 15px; margin: 20px 0 10px; }
-  h3 { font-size: 16px; margin: 0; line-height: 1.45; }
+  h3 { font-size: 16px; margin: 6px 0 0; line-height: 1.45; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 12px; }
-  .todo { border-left: 4px solid var(--wait); }
+  .need { border-left: 4px solid var(--wait); }
   .tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 5px; padding: 1px 7px; white-space: nowrap; background: var(--idle-bg); color: var(--soft); }
   .person { background: var(--wait-bg); color: var(--wait); }
   .doing { background: var(--go-bg); color: var(--go); }
@@ -39,7 +39,10 @@
   .old { color: var(--soft); text-decoration: line-through; }
   ul { margin: 6px 0; padding-left: 18px; }
   .warn { color: var(--wait); font-weight: 600; margin: 8px 0; }
-  .work { border-top: 1px solid var(--line); padding: 12px 0 4px; }
+  .work { border-top: 1px solid var(--line); padding: 12px 0; }
+  .act { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .act textarea { flex: 1; min-width: 160px; margin: 0; }
+  .act button { white-space: nowrap; }
   textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; margin: 8px 0; resize: vertical; min-height: 38px; height: 38px; }
   button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 7px; padding: 5px 13px; cursor: pointer; }
   button.main { background: var(--main); color: var(--main-ink); border-color: var(--main); }
@@ -55,7 +58,7 @@
   code { font-size: 12px; color: var(--soft); }
   #error { background: var(--wait-bg); color: var(--wait); padding: 10px 14px; border-radius: 8px; margin: 12px 0; white-space: pre-wrap; }
   #error:empty { display: none; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; gap: 8px; padding-inline: 16px; } header { padding-inline: 16px; } .change { grid-template-columns: 1fr; } .arrow { display: none; } }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; gap: 8px; padding-inline: 16px; } header { padding-inline: 16px; } .change { grid-template-columns: 1fr; } .arrow { display: none; } .act { flex-wrap: wrap; } .act textarea { flex-basis: 100%; } }
 </style>
 <header><b>groundshift</b><span>결정이 바뀌면, 이미 끝낸 일을 다시 봅니다</span></header>
 <main>
@@ -115,32 +118,30 @@ const compare = (a, b, la, lb, arrow, old) => h('div', { className: 'change' },
 function proposalCard(item) {
   const p = item.proposal, old = p.supersedes[0], get = () => drafts.get(p.id) ?? ''
   const hit = Object.values(S.steps).filter((s) => s.status === 'done' && s.basis.some((b) => p.supersedes.includes(b)))
-  return h('article', { className: 'card todo' },
+  return h('article', { className: 'card need' },
     h('div', { className: 'row' }, h('span', { className: 'tag person' }, old ? '결정 바꾸기' : '새 결정'), h('span', { className: 'soft' }, `${p.by}의 제안, ${when(p.at)}`)),
     h('h3', {}, p.topic), askLine(p.ask),
     old ? compare(nameOf(old), p.what, '지금 결정', '바꿀 결정', '→', true) : h('p', {}, p.what),
     h('ul', {}, h('li', {}, '왜: ' + p.why), p.rejected.map((r) => h('li', { className: 'soft' }, `버린 안: ${r.what} (${r.why})`))),
     hit.length > 0 && h('p', { className: 'warn' }, `승인하면 이미 끝난 일 ${hit.length}개를 다시 보게 됩니다: ${hit.map((s) => s.title).join(', ')}`),
-    note(p.id, '남길 말 (돌려보낼 때는 꼭 적기)'),
-    h('div', { className: 'row' }, btn('승인', () => act('approve', { id: p.id, note: get() }, p.id), 'main'), btn('돌려보내기', () => act('decline', { id: p.id, note: get() }, p.id))))
+    h('div', { className: 'act' }, note(p.id, '남길 말 (돌려보낼 때는 꼭 적기)'), btn('승인', () => act('approve', { id: p.id, note: get() }, p.id), 'main'), btn('돌려보내기', () => act('decline', { id: p.id, note: get() }, p.id))))
 }
 function conflictCard(item) {
   const get = () => drafts.get(item.id) ?? '', key = item.id + ':text'
   const pick = (pick) => act('rule', { id: item.id, pick, text: drafts.get(key), note: get() }, item.id)
   const from = (s) => (S.decisions[s.source] ? `결정 원문 ${s.source}` : s.source)
-  return h('article', { className: 'card todo' },
+  return h('article', { className: 'card need' },
     h('div', { className: 'row' }, h('span', { className: 'tag person' }, '어긋남'), h('span', { className: 'soft' }, item.by === 'groundshift' ? '기록에서 찾음' : `${item.by}이(가) 올림`)),
     h('h3', {}, item.question), askLine(item.ask),
     compare(item.a.says, item.b.says, 'A. ' + from(item.a), 'B. ' + from(item.b), '≠'),
-    note(item.id, '이유 (꼭 적기)'),
-    h('div', { className: 'row' }, btn('A가 맞다', () => pick('a')), btn('B가 맞다', () => pick('b'))),
+    h('div', { className: 'act' }, note(item.id, '이유 (꼭 적기)'), btn('A가 맞다', () => pick('a')), btn('B가 맞다', () => pick('b'))),
     h('details', { open: opened.has(key), ontoggle: (e) => (e.target.open ? opened.add(key) : opened.delete(key)) }, h('summary', {}, '둘 다 아니다'), note(key, '새로 정할 글'), btn('이 글로 정한다', () => pick('other'))))
 }
 function reviewCards(items) {
   const groups = Map.groupBy ? Map.groupBy(items, (i) => i.old + i.now) : items.reduce((m, i) => m.set(i.old + i.now, [...(m.get(i.old + i.now) ?? []), i]), new Map())
   return [...groups.values()].map((group) => {
     const { old, now } = group[0]
-    return h('article', { className: 'card todo' },
+    return h('article', { className: 'card need' },
       h('div', { className: 'row' }, h('span', { className: 'tag person' }, '다시 볼 일'), h('span', { className: 'soft' }, '끝낸 뒤에 근거가 바뀌었습니다')),
       h('h3', {}, S.decisions[now].topic), compare(nameOf(old), nameOf(now), '끝낼 때의 근거', '지금 결정', '→', true),
       group.map((item) => {
@@ -148,13 +149,12 @@ function reviewCards(items) {
         return h('div', { className: 'work' },
           h('div', { className: 'row' }, h('span', { className: 'tag' }, s.role), h('b', {}, s.title)),
           h('div', { className: 'soft' }, `결과: ${s.note}`, s.commit && ` (기준 커밋 ${s.commit})`), askLine(item.ask),
-          note(item.id, '남길 말 (다시 할 때는 꼭 적기)'),
-          h('div', { className: 'row' }, btn('그대로 둔다', () => send('keep')), btn('다시 한다', () => send('redo'))))
+          h('div', { className: 'act' }, note(item.id, '남길 말 (다시 할 때는 꼭 적기)'), btn('그대로 둔다', () => send('keep')), btn('다시 한다', () => send('redo'))))
       }))
   })
 }
 function wikiCard(item) {
-  return h('article', { className: 'card todo' }, h('span', { className: 'tag person' }, '위키'), h('h3', {}, '위키에서 결정 글이 아닌 곳이 고쳐졌습니다'),
+  return h('article', { className: 'card need' }, h('span', { className: 'tag person' }, '위키'), h('h3', {}, '위키에서 결정 글이 아닌 곳이 고쳐졌습니다'),
     h('ul', {}, item.lines.map((l) => h('li', {}, l))), h('p', { className: 'soft' }, '다시 만들면 고친 글은 위키에서 빠지고 기록에만 남습니다. 정한 내용이라면 에이전트에게 결정으로 제안하게 하세요.'),
     btn('기록에서 다시 만들기', () => act('resetWiki', {})))
 }
@@ -179,7 +179,7 @@ function render() {
   const of = (kind) => S.inbox.filter((i) => i.kind === kind)
   document.title = (S.inbox.length ? `(${S.inbox.length}) ` : '') + 'groundshift'
   document.getElementById('inbox').replaceChildren(h('h2', {}, `내가 정할 것 ${S.inbox.length}`),
-    ...(S.problems.length ? [h('article', { className: 'card todo' }, h('h3', {}, '기록에 문제가 있습니다'), h('ul', {}, S.problems.map((p) => h('li', {}, p))))] : []),
+    ...(S.problems.length ? [h('article', { className: 'card need' }, h('h3', {}, '기록에 문제가 있습니다'), h('ul', {}, S.problems.map((p) => h('li', {}, p))))] : []),
     ...of('conflict').map(conflictCard), ...reviewCards(of('review')), ...of('proposal').map(proposalCard), ...of('wiki').map(wikiCard),
     ...(S.inbox.length ? [] : [h('p', { className: 'soft' }, '지금은 없습니다.')]))
   const order = { person: 0, doing: 1, received: 2, done: 3 }
